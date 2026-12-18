@@ -398,6 +398,9 @@ public:
 		// Use buffer-backed emulation for image atomics even with MSL 3.1+, for drivers without working texture atomics.
 		bool emulate_image_atomics = false;
 
+		// Treat the position output as invariant, e.g. when the producer marked another output as invariant instead.
+		bool force_position_invariant = false;
+
 		// Forces all resources which are part of an argument buffer to be considered active.
 		// This ensures ABI compatibility between shaders where some resources might be unused,
 		// and would otherwise declare a different IAB.

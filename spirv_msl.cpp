@@ -1674,6 +1674,8 @@ void CompilerMSL::emit_entry_point_declarations()
 string CompilerMSL::compile()
 {
 	ignore_nocontraction = msl_options.ignore_nocontraction;
+	if (msl_options.force_position_invariant && get_execution_model() != ExecutionModelFragment)
+		position_invariant = true;
 	replace_illegal_entry_point_names();
 	ir.fixup_reserved_names();
 
