@@ -1673,6 +1673,7 @@ void CompilerMSL::emit_entry_point_declarations()
 
 string CompilerMSL::compile()
 {
+	ignore_nocontraction = msl_options.ignore_nocontraction;
 	replace_illegal_entry_point_names();
 	ir.fixup_reserved_names();
 
@@ -2889,6 +2890,9 @@ void CompilerMSL::add_plain_variable_to_interface_block(StorageClass storage, co
 		if (padded_output)
 		{
 			entry_func.fixup_hooks_out.push_back([=, &var]() {
+				// Define the padding components (zero), rather than leaving them undefined, since blending
+				// (such as dual-source SRC1_ALPHA) may read them.
+				statement(qual_var_name, " = {};");
 				statement(qual_var_name, vector_swizzle(type_components, start_component), " = ", to_name(var.self),
 				          ";");
 			});
@@ -11367,7 +11371,7 @@ void CompilerMSL::emit_atomic_func_op(uint32_t result_type, uint32_t result_id, 
 		expected_type = to_signed_basetype(type.width);
 
 	bool use_native_image_atomic;
-	if (msl_options.supports_msl_version(3, 1))
+	if (msl_options.supports_msl_version(3, 1) && !msl_options.emulate_image_atomics)
 		use_native_image_atomic = check_atomic_image(obj);
 	else
 		use_native_image_atomic = false;
@@ -11655,7 +11659,8 @@ void CompilerMSL::emit_glsl_op(uint32_t result_type, uint32_t id, uint32_t eop, 
 
 	// Only precise:: preserves NaN in trancendentals (supposedly, cannot find documentation for this).
 	const auto drop_nan_inf = FPFastMathModeNotInfMask | FPFastMathModeNotNaNMask;
-	bool preserve_nan = (get_fp_fast_math_flags_for_op(result_type, id) & drop_nan_inf) != drop_nan_inf;
+	bool preserve_nan = !msl_options.fast_transcendentals &&
+	                    (get_fp_fast_math_flags_for_op(result_type, id) & drop_nan_inf) != drop_nan_inf;
 	const char *preserve_str = preserve_nan ? "precise" : "fast";
 
 	// TODO: Emit the default behavior to match existing code. Might need to be revisited.
@@ -19058,7 +19063,7 @@ bool CompilerMSL::OpCodePreprocessor::handle(Op opcode, const uint32_t *args, ui
 	// Emulate texture2D atomic operations
 	case OpImageTexelPointer:
 	{
-		if (!self.msl_options.supports_msl_version(3, 1))
+		if (!self.msl_options.supports_msl_version(3, 1) || self.msl_options.emulate_image_atomics)
 		{
 			auto *var = self.maybe_get_backing_variable(args[2]);
 			image_pointers_emulated[args[1]] = var ? var->self : ID(0);

@@ -1117,6 +1117,8 @@ protected:
 
 	uint32_t get_fp_fast_math_flags_for_op(uint32_t result_type, uint32_t id) const;
 	bool has_legacy_nocontract(uint32_t result_type, uint32_t id) const;
+	// Treat NoContraction as absent (performance hack for drivers with slow optnone helpers).
+	bool ignore_nocontraction = false;
 
 	struct DescriptorHeapMapping
 	{

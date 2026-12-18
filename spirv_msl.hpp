@@ -380,6 +380,12 @@ public:
 		// Enables use of "fma" intrinsic for invariant float math
 		bool invariant_float_math = false;
 
+		// Ignore NoContraction decorations instead of emitting non-optimizable helper functions.
+		bool ignore_nocontraction = false;
+
+		// Use fast:: transcendental functions even when the shader asks to preserve NaN and Inf.
+		bool fast_transcendentals = false;
+
 		// Emulate texturecube_array with texture2d_array for iOS where this type is not available
 		bool emulate_cube_array = false;
 
@@ -388,6 +394,9 @@ public:
 
 		// Requires MSL 2.1, use the native support for texel buffers.
 		bool texture_buffer_native = false;
+
+		// Use buffer-backed emulation for image atomics even with MSL 3.1+, for drivers without working texture atomics.
+		bool emulate_image_atomics = false;
 
 		// Forces all resources which are part of an argument buffer to be considered active.
 		// This ensures ABI compatibility between shaders where some resources might be unused,

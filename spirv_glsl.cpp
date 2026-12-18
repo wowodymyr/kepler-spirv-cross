@@ -20904,6 +20904,8 @@ uint32_t CompilerGLSL::get_fp_fast_math_flags_for_op(uint32_t result_type, uint3
 
 bool CompilerGLSL::has_legacy_nocontract(uint32_t result_type, uint32_t id) const
 {
+	if (ignore_nocontraction)
+		return false;
 	const auto fp_flags = FPFastMathModeAllowContractMask |
 	                      FPFastMathModeAllowTransformMask |
 	                      FPFastMathModeAllowReassocMask;
