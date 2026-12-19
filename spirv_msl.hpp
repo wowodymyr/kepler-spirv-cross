@@ -398,6 +398,9 @@ public:
 		// Use buffer-backed emulation for image atomics even with MSL 3.1+, for drivers without working texture atomics.
 		bool emulate_image_atomics = false;
 
+		// Avoid Metal interpolant<T, ...> pull-model inputs on drivers whose compiler crashes on them (Kepler).
+		bool disable_interpolants = false;
+
 		// Treat the position output as invariant, e.g. when the producer marked another output as invariant instead.
 		bool force_position_invariant = false;
 

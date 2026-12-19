@@ -2718,6 +2718,8 @@ uint32_t CompilerMSL::build_extended_vector_type(uint32_t type_id, uint32_t comp
 
 uint32_t CompilerMSL::build_msl_interpolant_type(uint32_t type_id, bool is_noperspective)
 {
+	if (msl_options.disable_interpolants)
+		return type_id;
 	uint32_t new_type_id = ir.increase_bound_by(1);
 	SPIRType &type = set<SPIRType>(new_type_id, get<SPIRType>(type_id));
 	type.basetype = SPIRType::Interpolant;
@@ -2874,7 +2876,7 @@ void CompilerMSL::add_plain_variable_to_interface_block(StorageClass storage, co
 	// Update the original variable reference to include the structure reference
 	string qual_var_name = ib_var_ref + "." + mbr_name;
 	// If using pull-model interpolation, need to add a call to the correct interpolation method.
-	if (storage == StorageClassInput && pull_model_inputs.count(var.self))
+	if (!msl_options.disable_interpolants && storage == StorageClassInput && pull_model_inputs.count(var.self))
 	{
 		if (is_centroid)
 			qual_var_name += ".interpolate_at_centroid()";
@@ -3182,7 +3184,7 @@ void CompilerMSL::add_composite_variable_to_interface_block(StorageClass storage
 			{
 			case StorageClassInput:
 				entry_func.fixup_hooks_in.push_back([=, &var]() {
-					if (pull_model_inputs.count(var.self))
+					if (!msl_options.disable_interpolants && pull_model_inputs.count(var.self))
 					{
 						string lerp_call;
 						if (is_centroid)
@@ -3440,7 +3442,7 @@ void CompilerMSL::add_composite_member_variable_to_interface_block(StorageClass 
 				entry_func.fixup_hooks_in.push_back([=, &var]() {
 					string lerp_call;
 					string swizzle;
-					if (pull_model_inputs.count(var.self))
+					if (!msl_options.disable_interpolants && pull_model_inputs.count(var.self))
 					{
 						if (is_centroid)
 							lerp_call = ".interpolate_at_centroid()";
@@ -3509,7 +3511,7 @@ void CompilerMSL::add_plain_member_variable_to_interface_block(StorageClass stor
 	// Update the original variable reference to include the structure reference
 	string qual_var_name = ib_var_ref + "." + mbr_name;
 	// If using pull-model interpolation, need to add a call to the correct interpolation method.
-	if (storage == StorageClassInput && pull_model_inputs.count(var.self))
+	if (!msl_options.disable_interpolants && storage == StorageClassInput && pull_model_inputs.count(var.self))
 	{
 		if (is_centroid)
 			qual_var_name += ".interpolate_at_centroid()";
@@ -11914,7 +11916,7 @@ void CompilerMSL::emit_glsl_op(uint32_t result_type, uint32_t id, uint32_t eop, 
 		}
 		emit_op(result_type, id,
 		        join(to_name(stage_in_var_id), ".", to_member_name(get_stage_in_struct_type(), interface_index),
-		             ".interpolate_at_centroid()", component),
+		             msl_options.disable_interpolants ? "" : ".interpolate_at_centroid()", component),
 		        should_forward(args[0]));
 		break;
 	}
@@ -11932,10 +11934,16 @@ void CompilerMSL::emit_glsl_op(uint32_t result_type, uint32_t id, uint32_t eop, 
 			else
 				component = join(".", index_to_swizzle(c->scalar()));
 		}
-		emit_op(result_type, id,
-		        join(to_name(stage_in_var_id), ".", to_member_name(get_stage_in_struct_type(), interface_index),
-		             ".interpolate_at_sample(", to_expression(args[1]), ")", component),
-		        should_forward(args[0]) && should_forward(args[1]));
+		if (msl_options.disable_interpolants)
+			emit_op(result_type, id,
+			        join(to_name(stage_in_var_id), ".", to_member_name(get_stage_in_struct_type(), interface_index),
+			             component),
+			        should_forward(args[0]));
+		else
+			emit_op(result_type, id,
+			        join(to_name(stage_in_var_id), ".", to_member_name(get_stage_in_struct_type(), interface_index),
+			             ".interpolate_at_sample(", to_expression(args[1]), ")", component),
+			        should_forward(args[0]) && should_forward(args[1]));
 		break;
 	}
 
@@ -11955,10 +11963,16 @@ void CompilerMSL::emit_glsl_op(uint32_t result_type, uint32_t id, uint32_t eop, 
 		// Like Direct3D, Metal puts the (0, 0) at the upper-left corner, not the center as SPIR-V and GLSL do.
 		// Offset the offset by (1/2 - 1/16), or 0.4375, to compensate for this.
 		// It has to be (1/2 - 1/16) and not 1/2, or several CTS tests subtly break on Intel.
-		emit_op(result_type, id,
-		        join(to_name(stage_in_var_id), ".", to_member_name(get_stage_in_struct_type(), interface_index),
-		             ".interpolate_at_offset(", to_expression(args[1]), " + 0.4375)", component),
-		        should_forward(args[0]) && should_forward(args[1]));
+		if (msl_options.disable_interpolants)
+			emit_op(result_type, id,
+			        join(to_name(stage_in_var_id), ".", to_member_name(get_stage_in_struct_type(), interface_index),
+			             component),
+			        should_forward(args[0]));
+		else
+			emit_op(result_type, id,
+			        join(to_name(stage_in_var_id), ".", to_member_name(get_stage_in_struct_type(), interface_index),
+			             ".interpolate_at_offset(", to_expression(args[1]), " + 0.4375)", component),
+			        should_forward(args[0]) && should_forward(args[1]));
 		break;
 	}
 
